@@ -8,6 +8,11 @@ import pandas as pd
 import plotly.express as px
 import streamlit as st
 
+ROOT = Path(__file__).resolve().parent.parent
+
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
 from modules.personalized_report import (
     DEFAULT_GROQ_MODEL,
     ReportGenerationError,
@@ -15,7 +20,6 @@ from modules.personalized_report import (
     build_report_stats,
     generate_ai_insights,
 )
-
 
 ROOT = Path(__file__).resolve().parents[1]
 CSV_DIR = ROOT / "csv"
