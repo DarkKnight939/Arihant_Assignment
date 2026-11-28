@@ -25,6 +25,10 @@ flags, anomaly event details, and a filterable trade history with CSV download.
 Classification evaluation metrics are printed by the analysis script to the
 terminal and are not displayed in the dashboard.
 
+For Streamlit Community Cloud, set the main file path to `dashboard.py`.
+If generated CSV files are not present, the dashboard prepares them on startup.
+The first run requires internet access to download market history.
+
 ## Personalized report
 
 Set `GROQ_API_KEY` in the terminal before starting the app to enable the

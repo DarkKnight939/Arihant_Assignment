@@ -8,11 +8,6 @@ import pandas as pd
 import plotly.express as px
 import streamlit as st
 
-ROOT = Path(__file__).resolve().parent.parent
-
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
-
 from modules.personalized_report import (
     DEFAULT_GROQ_MODEL,
     ReportGenerationError,
@@ -80,6 +75,20 @@ def ensure_user_analysis(user_id):
     return output_dir
 
 
+def ensure_analysis_data():
+    trades_path = CSV_DIR / "processed_trading_history.csv"
+    features_path = CSV_DIR / "user_level_features.csv"
+    if trades_path.exists() and features_path.exists():
+        return
+
+    from app import prepare_data
+
+    with st.spinner(
+        "Preparing analysis data. The first run may take a few minutes."
+    ):
+        prepare_data()
+
+
 def make_monthly_summary(trades):
     monthly = trades.copy()
     monthly["month"] = monthly["exit_timestamp"].dt.to_period("M").astype(str)
@@ -105,12 +114,12 @@ def show_dashboard():
         "Explore performance, risk patterns, and detected trading behaviour."
     )
 
+    ensure_analysis_data()
     trades_path = CSV_DIR / "processed_trading_history.csv"
     features_path = CSV_DIR / "user_level_features.csv"
     if not trades_path.exists() or not features_path.exists():
         st.error(
-            "Analysis data is missing. Run the application with "
-            "`python app.py` from the project directory."
+            "Analysis data could not be prepared. Check the application logs."
         )
         st.stop()
 
@@ -486,4 +495,5 @@ def show_dashboard():
             )
 
 
-show_dashboard()
+if __name__ == "__main__":
+    show_dashboard()

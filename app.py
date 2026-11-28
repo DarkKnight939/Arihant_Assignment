@@ -87,7 +87,7 @@ def main():
             "-m",
             "streamlit",
             "run",
-            str(ROOT / "modules" / "dashboard.py"),
+            str(ROOT / "dashboard.py"),
         ],
         cwd=ROOT,
         check=True,
