@@ -4,10 +4,6 @@ import numpy as np
 from pathlib import Path
 
 
-# ============================================================
-# 1. CONFIGURATION
-# ============================================================
-
 ROOT = Path(__file__).resolve().parents[1]
 CSV_DIR = ROOT / "csv"
 RESULTS_DIR = ROOT / "results"
@@ -43,10 +39,6 @@ SIZING_MIN_SAME_STOCK_HISTORY = 2
 SIZING_QUANTITY_MULTIPLIER = 2.5
 SIZING_ROBUST_Z_THRESHOLD = 3.5
 
-
-# ============================================================
-# 2. LOAD AND PREPARE DATA
-# ============================================================
 
 df = pd.read_csv(INPUT_FILE)
 
@@ -140,10 +132,6 @@ print("User:", USER_ID)
 print("Total trades:", len(df))
 
 
-# ============================================================
-# 3. EVENT STORAGE
-# ============================================================
-
 events = []
 
 
@@ -165,10 +153,6 @@ def add_event(
         "description": description
     })
 
-
-# ============================================================
-# 4. OVERTRADING DETECTION
-# ============================================================
 
 def detect_overtrading(trades):
 
@@ -273,11 +257,6 @@ def detect_overtrading(trades):
 
     return trades, monthly.reset_index()
 
-
-# ============================================================
-# 5. REVENGE TRADING DETECTION
-# ============================================================
-
 def detect_revenge_trading(trades):
 
     trades = trades.copy()
@@ -355,10 +334,6 @@ def detect_revenge_trading(trades):
 
     return trades, pd.DataFrame(rows)
 
-
-# ============================================================
-# 6. POOR POSITION SIZING DETECTION
-# ============================================================
 
 def detect_position_sizing(trades):
 
@@ -704,11 +679,6 @@ def evaluate_ground_truth(trades):
 
     return comparison, metrics_df
 
-
-# ============================================================
-# 10. RUN THE DETECTORS
-# ============================================================
-
 print("\nRunning improved anomaly detectors...")
 
 df, monthly_df = detect_overtrading(df)
@@ -728,11 +698,6 @@ classification = classify_user(
 classification_df = pd.DataFrame([classification])
 
 events_df = pd.DataFrame(events)
-
-
-# ============================================================
-# 11. SAVE DETECTION OUTPUTS
-# ============================================================
 
 events_df.to_csv(
     OUTPUT_EVENTS,
@@ -759,11 +724,6 @@ df.to_csv(
     OUTPUT_DIR / "trade_level_predictions.csv",
     index=False
 )
-
-
-# ============================================================
-# 12. EVALUATE AGAINST GROUND TRUTH
-# ============================================================
 
 comparison_df, metrics_df = evaluate_ground_truth(df)
 
@@ -849,11 +809,6 @@ if comparison_df is not None:
                     ]
                 ].to_string(index=False)
             )
-
-
-# ============================================================
-# 13. FINAL OUTPUT
-# ============================================================
 
 print("\n======================================")
 print("IMPROVED ENSEMBLE ANALYSIS COMPLETED")

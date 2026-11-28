@@ -15,6 +15,7 @@ from modules.personalized_report import (
     build_report_stats,
     generate_ai_insights,
 )
+from modules.trading_discipline import calculate_trading_discipline_score
 
 ROOT = Path(__file__).resolve().parents[1]
 CSV_DIR = ROOT / "csv"
@@ -136,12 +137,14 @@ def show_dashboard():
         all_trades["exit_timestamp"], errors="coerce"
     )
     numeric_columns = [
+        "quantity",
         "net_pnl",
         "gross_pnl",
         "total_transaction_cost",
         "entry_trade_value",
         "holding_period_days",
         "net_return_pct",
+        "max_adverse_excursion_pct",
     ]
     for column in numeric_columns:
         if column in all_trades:
@@ -163,6 +166,7 @@ def show_dashboard():
     if trades.empty:
         st.warning("There are no valid trades for this user.")
         st.stop()
+    discipline_scores = calculate_trading_discipline_score(trades)
 
     features = pd.read_csv(features_path)
     if "user_id" not in features:
@@ -195,11 +199,19 @@ def show_dashboard():
         f"{trades['exit_timestamp'].max():%d %b %Y}"
     )
 
-    summary_tab, performance_tab, behaviour_tab, trades_tab, report_tab = st.tabs(
+    (
+        summary_tab,
+        performance_tab,
+        behaviour_tab,
+        discipline_tab,
+        trades_tab,
+        report_tab,
+    ) = st.tabs(
         [
             "Overview",
             "Performance & charts",
             "Risk & anomalies",
+            "Trading discipline",
             "Trade history",
             "Personalized report",
         ]
@@ -380,11 +392,16 @@ def show_dashboard():
             st.info("No anomaly events were detected for this user.")
         else:
             if "timestamp" in events:
-                events["timestamp"] = pd.to_datetime(events["timestamp"], errors="coerce")
+                events["timestamp"] = pd.to_datetime(
+                    events["timestamp"], errors="coerce"
+                )
                 events = events.sort_values("timestamp", ascending=False)
             if "behaviour" in events:
                 event_counts = (
-                    events["behaviour"].value_counts().rename_axis("behaviour").reset_index(name="events")
+                    events["behaviour"]
+                    .value_counts()
+                    .rename_axis("behaviour")
+                    .reset_index(name="events")
                 )
                 fig = px.bar(
                     event_counts,
@@ -395,6 +412,118 @@ def show_dashboard():
                 )
                 st.plotly_chart(fig, use_container_width=True)
             st.dataframe(events, use_container_width=True, hide_index=True)
+
+    with discipline_tab:
+        st.subheader("Transparent trading discipline score")
+        st.caption(
+            "Higher scores indicate healthier observed trading patterns; "
+            "this is a trade-history proxy, not financial advice."
+        )
+
+        overall_score = discipline_scores["overall_score"]
+        scoreable_components = [
+            component for component in discipline_scores["component_scores"]
+            if component["score"] is not None
+        ]
+        scoreable_indicators = [
+            indicator for indicator in discipline_scores["indicators"]
+            if indicator["score"] is not None
+        ]
+        if overall_score is None:
+            st.info("A score could not be calculated for these trades.")
+        else:
+            st.metric("Overall score", f"{overall_score:.1f} / 100")
+            st.progress(int(round(overall_score)))
+
+        component_columns = st.columns(5)
+        for column, component in zip(
+            component_columns, scoreable_components
+        ):
+            column.metric(
+                component["component"],
+                f"{component['score']:.1f} / 100",
+            )
+            column.caption(f"Weight {component['weight']}%")
+
+        st.markdown("#### Indicator scores and calculations")
+        indicator_table = pd.DataFrame(
+            [
+                {
+                    "Component": indicator["component"],
+                    "Indicator": indicator["indicator"],
+                    "Observed value": indicator["observed"],
+                    "Score": f"{indicator['score']:.1f} / 100",
+                    "Scoring rule": indicator["formula"],
+                }
+                for indicator in scoreable_indicators
+            ]
+        )
+        st.dataframe(
+            indicator_table,
+            use_container_width=True,
+            hide_index=True,
+        )
+
+        with st.expander("How the overall score is calculated", expanded=True):
+            st.markdown(
+                "**Step 1 — Score each indicator.** The table above shows "
+                "the selected user's observed value and exact scoring rule. "
+                "Each indicator score ranges from 0 to 100."
+            )
+            st.markdown(
+                "**Step 2 — Calculate component scores.** Within each "
+                "component, take the arithmetic mean of its indicator scores."
+            )
+            st.markdown(
+                "**Step 3 — Apply the component weights.** Multiply each "
+                "component score by its weight, then divide by the sum of "
+                "the weights."
+            )
+            st.latex(
+                r"\text{Overall Score} = "
+                r"\frac{\sum_c w_c \times S_c}{\sum_c w_c}"
+            )
+            st.markdown(
+                "The weights are Risk management 30%, Loss management 25%, "
+                "Trading frequency 15%, Consistency 15%, and Portfolio "
+                "concentration 15%."
+            )
+            component_breakdown = pd.DataFrame(
+                [
+                    {
+                        "Component": component["component"],
+                        "Weight": f"{component['weight']}%",
+                        "Indicators used": ", ".join(
+                            indicator["indicator"]
+                            for indicator in scoreable_indicators
+                            if indicator["component"] == component["component"]
+                        ),
+                        "Component score": f"{component['score']:.1f}",
+                        "Weighted points": round(
+                            component["weight"]
+                            * component["score"]
+                            / discipline_scores["available_weight"],
+                            2,
+                        ),
+                    }
+                    for component in scoreable_components
+                ]
+            )
+            st.dataframe(
+                component_breakdown,
+                use_container_width=True,
+                hide_index=True,
+            )
+            st.markdown(
+                "The **Indicators used** column shows exactly which inputs "
+                "contribute to each component. Their observed values and "
+                "scoring rules are listed in the indicator table above."
+            )
+            st.info(
+                "This score describes historical trading patterns. Drawdown "
+                "is scaled by total entry trade value, and concentration is "
+                "based on historical trade-notional shares."
+            )
 
     with trades_tab:
         st.subheader("Trade history")

@@ -6,11 +6,6 @@ from pathlib import Path
 
 warnings.filterwarnings("ignore")
 
-
-# ============================================================
-# 1. CONFIGURATION
-# ============================================================
-
 ROOT = Path(__file__).resolve().parents[1]
 CSV_DIR = ROOT / "csv"
 INPUT_FILE = CSV_DIR / "synthetic_trading_history.csv"

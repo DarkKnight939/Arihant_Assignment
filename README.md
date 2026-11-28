@@ -25,6 +25,13 @@ flags, anomaly event details, and a filterable trade history with CSV download.
 Classification evaluation metrics are printed by the analysis script to the
 terminal and are not displayed in the dashboard.
 
+The Trading discipline tab shows a 0–100 score, all five weighted component
+scores, and each indicator's observed value and scoring rule. The overall
+score is the weighted mean of Risk management (30%), Loss management (25%),
+Trading frequency (15%), Consistency (15%), and Portfolio concentration
+(15%). The tab explains the scoring steps and the market-move, drawdown, and
+trade-value measures used in the score.
+
 For Streamlit Community Cloud, set the main file path to `dashboard.py`.
 If generated CSV files are not present, the dashboard prepares them on startup.
 The first run requires internet access to download market history.
